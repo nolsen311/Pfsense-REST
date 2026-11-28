@@ -238,7 +238,7 @@ class PfSenseFilterSwitch(PfSenseSwitch):
         client = self._get_pfsense_client()
         await client.enable_filter_rule_by_tracker(tracker)
         await self._maybe_kill_rule_states(rule)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs):
         """Turn the entity off."""
@@ -249,7 +249,7 @@ class PfSenseFilterSwitch(PfSenseSwitch):
         client = self._get_pfsense_client()
         await client.disable_filter_rule_by_tracker(tracker)
         await self._maybe_kill_rule_states(rule)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
 
 class PfSenseNatSwitch(PfSenseSwitch):
@@ -307,7 +307,7 @@ class PfSenseNatSwitch(PfSenseSwitch):
 
         await method(tracker)
         await self._maybe_kill_rule_states(rule)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs):
         """Turn the entity off."""
@@ -324,7 +324,7 @@ class PfSenseNatSwitch(PfSenseSwitch):
 
         await method(tracker)
         await self._maybe_kill_rule_states(rule)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
 
 class PfSenseServiceSwitch(PfSenseSwitch):
@@ -379,11 +379,11 @@ class PfSenseServiceSwitch(PfSenseSwitch):
         service = self._pfsense_get_service()
         client = self._get_pfsense_client()
         await client.start_service(service["name"], service)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs):
         """Turn the entity off."""
         service = self._pfsense_get_service()
         client = self._get_pfsense_client()
         await client.stop_service(service["name"], service)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()

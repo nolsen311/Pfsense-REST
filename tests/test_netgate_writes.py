@@ -1,5 +1,6 @@
 """Netgate API writes: request shapes, idempotence and apply (no hardware)."""
 
+import asyncio
 import base64
 import json
 import time
@@ -132,6 +133,175 @@ async def test_nat_outbound_toggle(client) -> None:
         await client.disable_nat_outbound_rule_by_created_time(1712345679)
         call = _calls(m, "POST", f"{API}/firewall/nat/outbound/toggle/3")[0]
         assert call.kwargs["json"] == {"value": True}
+
+
+def _lan_rules(*rules: tuple[str, bool]) -> dict:
+    """A ``/firewall/rules/interface/lan`` body with (tracker, disabled) rules."""
+    return {
+        "entries": [
+            {"rule": {"id": f"lan_{t}", "tracker": t, "disabled": d, "readonly": False}}
+            for t, d in rules
+        ]
+    }
+
+
+async def test_toggle_after_a_full_read_reads_one_interface(client) -> None:
+    """Once a full read has placed the rule, a toggle reads only its interface.
+
+    The listing and interface status are mocked for one call each, so a second
+    full read would hit an unmocked URL and fail the test.
+    """
+    with aioresponses() as m:
+        _rules_mocks(m, disabled=False)
+        await client.get_filter_rules()
+
+        toggle = f"{API}/firewall/rules/interface/lan/toggle/lan_1700000001"
+        m.post(toggle, payload={"result": "ok"})
+        m.post(APPLY, payload={})
+        await client.disable_filter_rule_by_tracker(1700000001)
+
+        assert len(_calls(m, "GET", f"{API}/firewall/rules/interface")) == 1
+        assert len(_calls(m, "GET", f"{API}/system/interfaces/status")) == 1
+        assert len(_calls(m, "GET", f"{API}/firewall/rules/interface/floating")) == 1
+        assert len(_calls(m, "GET", f"{API}/firewall/rules/interface/lan")) == 2
+        assert _calls(m, "POST", toggle)[0].kwargs["json"] == {"value": True}
+
+
+async def test_toggle_falls_back_to_full_read_when_rule_moved(client) -> None:
+    """If the rule isn't on the remembered interface any more, read them all."""
+    with aioresponses() as m:
+        m.post(f"{API}/login", payload={"token": _jwt()})
+        client._rule_interfaces = {"1700000001": "opt9"}
+        m.get(f"{API}/firewall/rules/interface/opt9", payload={"entries": []})
+        m.get(f"{API}/firewall/rules/interface", payload={"interface_mappings": {}})
+        m.get(
+            f"{API}/system/interfaces/status",
+            payload={"interfaces": [{"identity": "lan"}]},
+        )
+        m.get(
+            f"{API}/firewall/rules/interface/lan",
+            payload=_lan_rules(("1700000001", False)),
+        )
+        m.get(f"{API}/firewall/rules/interface/floating", payload={"entries": []})
+        toggle = f"{API}/firewall/rules/interface/lan/toggle/lan_1700000001"
+        m.post(toggle, payload={"result": "ok"})
+        m.post(APPLY, payload={})
+
+        await client.disable_filter_rule_by_tracker(1700000001)
+
+        assert _calls(m, "POST", toggle)[0].kwargs["json"] == {"value": True}
+        assert client._rule_interfaces == {"1700000001": "lan"}
+
+
+async def test_simultaneous_toggles_run_one_after_another(client) -> None:
+    """Several toggles at once (an automation) run in sequence.
+
+    Each reads one interface, toggles and applies before the next starts.
+    """
+    with aioresponses() as m:
+        m.post(f"{API}/login", payload={"token": _jwt()})
+        client._rule_interfaces = {"1": "lan", "2": "lan", "3": "lan"}
+        m.get(
+            f"{API}/firewall/rules/interface/lan",
+            payload=_lan_rules(("1", False), ("2", False), ("3", False)),
+            repeat=True,
+        )
+        for t in ("1", "2", "3"):
+            m.post(f"{API}/firewall/rules/interface/lan/toggle/lan_{t}", payload={})
+        m.post(APPLY, payload={}, repeat=True)
+
+        order: list[str] = []
+        real = client._request
+
+        async def recording(method, path, *args, **kwargs):
+            order.append(f"{method} {path.split('/')[-1]}")
+            return await real(method, path, *args, **kwargs)
+
+        client._request = recording
+        await asyncio.gather(
+            *(client.disable_filter_rule_by_tracker(t) for t in ("1", "2", "3"))
+        )
+
+    assert order == [
+        step
+        for t in ("1", "2", "3")
+        for step in ("GET lan", f"POST lan_{t}", "POST dirty")
+    ]
+
+
+async def test_rules_are_cached_between_polls(client) -> None:
+    """A second read within RULES_TTL makes no requests.
+
+    Every endpoint is mocked for one call only, so a second fetch would fail.
+    """
+    with aioresponses() as m:
+        m.post(f"{API}/login", payload={"token": _jwt()})
+        m.get(f"{API}/firewall/rules/interface", payload={"interface_mappings": {}})
+        m.get(
+            f"{API}/system/interfaces/status",
+            payload={"interfaces": [{"identity": "lan"}]},
+        )
+        m.get(
+            f"{API}/firewall/rules/interface/lan",
+            payload=_lan_rules(("1700000001", False)),
+        )
+        m.get(f"{API}/firewall/rules/interface/floating", payload={"entries": []})
+        m.get(f"{API}/firewall/nat/port-forward", payload={"rules": []})
+        m.get(f"{API}/firewall/nat/outbound", payload={"rules": []})
+
+        first = await client.get_filter_rules()
+        assert await client.get_filter_rules() is first
+        await client.get_nat_port_forward_rules()
+        await client.get_nat_port_forward_rules()
+        await client.get_nat_outbound_rules()
+        await client.get_nat_outbound_rules()
+
+
+async def test_toggle_clears_the_rules_cache(client) -> None:
+    """After a toggle the next read goes to the firewall again."""
+    with aioresponses() as m:
+        _rules_mocks(m, disabled=False)
+        m.get(f"{API}/firewall/rules/interface", payload={"interface_mappings": {}})
+        m.get(
+            f"{API}/system/interfaces/status",
+            payload={"interfaces": [{"identity": "lan"}]},
+        )
+        await client.get_filter_rules()
+        m.post(
+            f"{API}/firewall/rules/interface/lan/toggle/lan_1700000001",
+            payload={"result": "ok"},
+        )
+        m.post(APPLY, payload={})
+        await client.disable_filter_rule_by_tracker(1700000001)
+        assert client._filter_rules is None
+
+        await client.get_filter_rules()
+        assert len(_calls(m, "GET", f"{API}/firewall/rules/interface")) == 2
+
+
+async def test_nat_toggle_reads_fresh_rules_despite_the_cache(client) -> None:
+    """A NAT toggle needs the rule's current state, so it bypasses the cache."""
+    with aioresponses() as m:
+        m.post(f"{API}/login", payload={"token": _jwt()})
+        m.get(
+            f"{API}/firewall/nat/outbound",
+            payload={"rules": [{"id": "3", "created": {"time": "1712345679"}}]},
+        )
+        m.get(
+            f"{API}/firewall/nat/outbound",
+            payload={
+                "rules": [
+                    {"id": "3", "created": {"time": "1712345679"}, "disabled": True}
+                ]
+            },
+        )
+        await client.get_nat_outbound_rules()  # cached: enabled
+
+        await client.disable_nat_outbound_rule_by_created_time(1712345679)
+
+        # The fresh read says it's already disabled, so nothing is toggled.
+        assert not _calls(m, "POST", f"{API}/firewall/nat/outbound/toggle/3")
+        assert len(_calls(m, "GET", f"{API}/firewall/nat/outbound")) == 2
 
 
 def _states(*pairs: tuple[str, str]) -> dict:
