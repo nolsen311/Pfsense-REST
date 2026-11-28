@@ -18,7 +18,7 @@ def mock_coordinator():
             {"id": 6, "name": "unbound", "status": True, "description": "DNS Resolver"}
         ]
     }
-    coord.async_refresh = AsyncMock()
+    coord.async_request_refresh = AsyncMock()
     return coord
 
 
@@ -48,4 +48,4 @@ async def test_service_switch_turn_off(mock_name, mock_uid, mock_coordinator):
         "unbound",
         {"id": 6, "name": "unbound", "status": True, "description": "DNS Resolver"},
     )
-    mock_coordinator.async_refresh.assert_awaited_once()
+    mock_coordinator.async_request_refresh.assert_awaited_once()

@@ -222,6 +222,26 @@ Verified against the live 26.07 box:
   - **Latency:** a full poll takes ~9 s (rules ~1.5 s per interface, NAT
     ~1.5 s each, `/system/status` ~2 s; the box partly serializes them).
     Keep the scan interval ≥ 30 s.
+  - **Load on the controller (measured 2026-11-28, 26.07.1):** the poll is
+    a large share of the controller's work. `pfnet-controller` averaged
+    ~0.8 of a core over 10 days with the integration polling every 30 s,
+    and ~0.3 with the integration disabled. Under that load single requests
+    spiked to 17 s and polls and toggles timed out. Also on 26.07.1, the
+    floor got slower whatever the load: `/system/status` ~3.7 s, each rules
+    call ~2.5 s. Since then:
+    - Filter and NAT rules are **cached for `RULES_TTL` (300 s)**: each
+      per-interface rules response carries the whole alias, schedule and
+      gateway catalogue, so the rules were most of a poll's cost. Any toggle
+      clears the cache.
+    - A **toggle reads one interface**: the full rules read records each
+      tracker's interface, and the toggle re-reads only that one (it falls
+      back to a fresh full read if the rule moved). Lookups run inside
+      `_write_lock`, so simultaneous toggles run one after another.
+    - Switches call `coordinator.async_request_refresh()` (debounced), not
+      `async_refresh()`, so an automation toggling several rules triggers one
+      or two polls, not one each.
+    - The public read methods keep pfrest's signatures (`test_backend.py`
+      enforces it); fresh reads go through private helpers.
 - **Writes (phase 4)**, verified on the live box on 2026-11-17 with the
   user's approval for each test:
   - **Rule toggles:** `POST /firewall/rules/interface/{if}/toggle/{id}

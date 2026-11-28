@@ -76,6 +76,11 @@ UPDATE_INFO_TTL = 3600.0
 # While an upgrade is running, re-read the update status this often so the
 # new version is noticed soon after the reboot.
 DYNDNS_TTL = 300
+# Firewall and NAT rules change rarely, and reading them is the heaviest part
+# of a poll (one large response per interface: each carries the full alias,
+# schedule and gateway catalogue). Cache them between polls; any toggle made
+# here clears the cache, so the poll after it shows the new state.
+RULES_TTL = 300.0
 BACKUP_HEADER = b"---- BEGIN config.xml ----"
 _PORT_CLOSED = re.compile(r"^connection to \S+ failed")
 UPDATE_INFO_TTL_UPGRADING = 60.0
@@ -171,6 +176,12 @@ class NetgateClient:
         self._auth_lock = asyncio.Lock()
         self._login_error: PfSenseAuthError | PfSensePrivilegeError | None = None
         self._write_lock = asyncio.Lock()
+        # tracker -> interface identity, refreshed by every full rules read.
+        # Lets a toggle read one interface instead of all of them.
+        self._rule_interfaces: dict[str, str] = {}
+        # (fetched at, rules) for filter rules, and per NAT kind; RULES_TTL.
+        self._filter_rules: tuple[float, list[dict]] | None = None
+        self._nat_rules: dict[str, tuple[float, list[dict]]] = {}
         self._shared: dict[str, tuple[float, asyncio.Future]] = {}
         self._update_info: tuple[float, dict | None] | None = None
         self._upgrade_from: str | None = None
@@ -904,6 +915,10 @@ class NetgateClient:
         return netgate_map.gateways_detail(await self._get_shared("/system/gateways"))
 
     async def get_filter_rules(self) -> list[dict]:
+        """User filter rules, cached for ``RULES_TTL`` (see ``_read_filter_rules``)."""
+        return await self._read_filter_rules(fresh=False)
+
+    async def _read_filter_rules(self, fresh: bool) -> list[dict]:
         """User filter rules across every interface, group and floating.
 
         Nexus lists rules per interface. The rules listing leaves out disabled
@@ -911,7 +926,14 @@ class NetgateClient:
         identities come from interface status too, plus the groups from the
         listing and ``floating``. One GET each, run concurrently; an
         interface that errors is skipped rather than failing every rule.
+
+        Cached for ``RULES_TTL``; ``fresh`` skips the cache (toggles use it).
+        The public reads keep the same signatures as the pfrest client's.
         """
+        now = time.monotonic()
+        cached = self._filter_rules
+        if not fresh and cached and now - cached[0] < RULES_TTL:
+            return cached[1]
         listing, status = await asyncio.gather(
             self._get("/firewall/rules/interface"),
             self._get_shared("/system/interfaces/status"),
@@ -950,17 +972,37 @@ class NetgateClient:
                 bodies[ident] = result
         if not bodies:
             raise PfSenseAPIError(0, "", "no interface returned firewall rules")
-        return netgate_map.filter_rules(bodies)
+        rules = netgate_map.filter_rules(bodies)
+        self._rule_interfaces = {str(r["tracker"]): r["interface"] for r in rules}
+        self._filter_rules = (now, rules)
+        return rules
+
+    async def _interface_rules(self, ident: str) -> list[dict]:
+        """User filter rules of one interface (one GET)."""
+        body = await self._get(f"/firewall/rules/interface/{quote(ident, safe='')}")
+        return netgate_map.filter_rules({ident: body})
+
+    async def _nat_rules_cached(self, kind: str, fresh: bool) -> list[dict]:
+        now = time.monotonic()
+        cached = self._nat_rules.get(kind)
+        if not fresh and cached and now - cached[0] < RULES_TTL:
+            return cached[1]
+        body = await self._get(f"/firewall/nat/{kind}")
+        rules = (
+            netgate_map.nat_port_forwards(body)
+            if kind == "port-forward"
+            else netgate_map.nat_outbound(body)
+        )
+        self._nat_rules[kind] = (now, rules)
+        return rules
 
     async def get_nat_port_forward_rules(self) -> list[dict]:
-        """NAT port-forward rules."""
-        return netgate_map.nat_port_forwards(
-            await self._get("/firewall/nat/port-forward")
-        )
+        """NAT port-forward rules (cached for ``RULES_TTL``)."""
+        return await self._nat_rules_cached("port-forward", fresh=False)
 
     async def get_nat_outbound_rules(self) -> list[dict]:
-        """Manual NAT outbound rules."""
-        return netgate_map.nat_outbound(await self._get("/firewall/nat/outbound"))
+        """Manual NAT outbound rules (cached for ``RULES_TTL``)."""
+        return await self._nat_rules_cached("outbound", fresh=False)
 
     async def get_carp_status(self) -> bool:
         """True when CARP is enabled and not in maintenance mode."""
@@ -991,32 +1033,65 @@ class NetgateClient:
         await self._request("POST", "/system/config/dirty", payload={"apply": True})
 
     async def _toggle(self, path: str, rule: dict | None, disabled: bool) -> None:
+        async with self._write_lock:
+            await self._toggle_locked(path, rule, disabled)
+
+    async def _toggle_locked(
+        self, path: str, rule: dict | None, disabled: bool
+    ) -> None:
+        """Toggle and apply; the caller holds ``_write_lock``."""
         if rule is None:
             raise PfSenseNotFoundError("rule not found")
         if bool(rule.get("disabled")) == disabled:
             return
         value = disabled if self._TOGGLE_VALUE_DISABLES else not disabled
-        async with self._write_lock:
+        try:
             await self._request("POST", path, payload={"value": value})
             await self._apply_pending()
+        finally:
+            # Even a failed toggle may have changed something: re-read next poll.
+            self._filter_rules = None
+            self._nat_rules.clear()
 
     async def _filter_rule(self, tracker) -> dict | None:
+        """Find one rule with its current state.
+
+        Reads only the interface the last full read placed the rule on: one
+        GET instead of one per interface. Each rules response carries the
+        whole alias, schedule and gateway catalogue, so the full read costs
+        the controller several large responses. If the rule isn't there any
+        more, or was never seen, fall back to the full read.
+        """
+        key = str(tracker)
+        ident = self._rule_interfaces.get(key)
+        if ident is not None:
+            try:
+                rules = await self._interface_rules(ident)
+            except (PfSenseAPIError, PfSenseNotFoundError):
+                rules = []
+            rule = next((r for r in rules if str(r.get("tracker")) == key), None)
+            if rule is not None:
+                return rule
         return next(
             (
                 r
-                for r in await self.get_filter_rules()
-                if str(r.get("tracker")) == str(tracker)
+                for r in await self._read_filter_rules(fresh=True)
+                if str(r.get("tracker")) == key
             ),
             None,
         )
 
     async def _set_filter_rule(self, tracker, disabled: bool) -> None:
-        rule = await self._filter_rule(tracker)
-        path = None
-        if rule is not None:
-            iface = quote(str(rule["interface"]), safe="")
-            path = f"/firewall/rules/interface/{iface}/toggle/{quote(str(rule['id']), safe='')}"
-        await self._toggle(path or "", rule, disabled)
+        # The lookup runs inside the write lock too, so simultaneous toggles
+        # (an automation switching several rules at once) run one after
+        # another instead of all reading every interface at the same time.
+        async with self._write_lock:
+            rule = await self._filter_rule(tracker)
+            path = ""
+            if rule is not None:
+                iface = quote(str(rule["interface"]), safe="")
+                path = f"/firewall/rules/interface/{iface}/toggle/{quote(str(rule['id']), safe='')}"
+            await self._toggle_locked(path, rule, disabled)
 
     async def enable_filter_rule_by_tracker(self, tracker) -> None:
         """Enable the filter rule with this tracker."""
@@ -1027,11 +1102,8 @@ class NetgateClient:
         await self._set_filter_rule(tracker, True)
 
     async def _set_nat_rule(self, kind: str, created_time, disabled: bool) -> None:
-        rules = (
-            await self.get_nat_port_forward_rules()
-            if kind == "port-forward"
-            else await self.get_nat_outbound_rules()
-        )
+        # Fresh: a toggle must see the rule's current state.
+        rules = await self._nat_rules_cached(kind, fresh=True)
         rule = next(
             (r for r in rules if str(r.get("created_time")) == str(created_time)), None
         )
