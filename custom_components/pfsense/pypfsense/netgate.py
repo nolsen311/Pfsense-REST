@@ -81,6 +81,11 @@ DYNDNS_TTL = 300
 # schedule and gateway catalogue). Cache them between polls; any toggle made
 # here clears the cache, so the poll after it shows the new state.
 RULES_TTL = 300.0
+# pf table counts change slowly, and reading them is one request per table
+# (30 on the live box). Measured 2026-11-28 on 26.07.1: ~36 s of request time
+# per poll, more than the rest of the poll together. Removing an entry here
+# clears the cache.
+TABLES_TTL = 300.0
 BACKUP_HEADER = b"---- BEGIN config.xml ----"
 _PORT_CLOSED = re.compile(r"^connection to \S+ failed")
 UPDATE_INFO_TTL_UPGRADING = 60.0
@@ -182,6 +187,8 @@ class NetgateClient:
         # (fetched at, rules) for filter rules, and per NAT kind; RULES_TTL.
         self._filter_rules: tuple[float, list[dict]] | None = None
         self._nat_rules: dict[str, tuple[float, list[dict]]] = {}
+        # (fetched at, tables) for get_pf_tables; TABLES_TTL.
+        self._pf_tables: tuple[float, list[dict]] | None = None
         self._shared: dict[str, tuple[float, asyncio.Future]] = {}
         self._update_info: tuple[float, dict | None] | None = None
         self._upgrade_from: str | None = None
@@ -684,9 +691,13 @@ class NetgateClient:
     async def get_pf_tables(self) -> list[dict]:
         """Every pf table with its entry count (``/diag/tables`` + details).
 
-        The listing has names only, so each table is read too (a few ms
-        each on the test box, 30 tables). At most 4 at a time.
+        The listing has names only, so each table is read too, at most 4 at
+        a time. That was a few ms per table on 26.07 but about a second each
+        on 26.07.1, so the result is cached for ``TABLES_TTL``.
         """
+        now = time.monotonic()
+        if self._pf_tables and now - self._pf_tables[0] < TABLES_TTL:
+            return self._pf_tables[1]
         listing = await self._get("/diag/tables")
         names = [
             t["table_name"]
@@ -701,7 +712,9 @@ class NetgateClient:
                     await self._get(f"/diag/tables/{quote(name, safe='')}")
                 )
 
-        return [t for t in await asyncio.gather(*map(one, names)) if t]
+        tables = [t for t in await asyncio.gather(*map(one, names)) if t]
+        self._pf_tables = (now, tables)
+        return tables
 
     async def remove_pf_table_entry(self, table: str, entry: str) -> dict:
         """``DELETE /diag/tables/{table}/{entry}``; returns the table after.
@@ -715,10 +728,13 @@ class NetgateClient:
         deletion" (sic).
         """
         async with self._write_lock:
-            body = await self._request(
-                "DELETE",
-                f"/diag/tables/{quote(table, safe='')}/{quote(entry, safe='')}",
-            )
+            try:
+                body = await self._request(
+                    "DELETE",
+                    f"/diag/tables/{quote(table, safe='')}/{quote(entry, safe='')}",
+                )
+            finally:
+                self._pf_tables = None  # the next poll shows the change
         return netgate_map.pf_table(body) or {"name": table}
 
     # ------------------------------------------------------- diagnostics

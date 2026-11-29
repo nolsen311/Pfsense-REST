@@ -242,6 +242,17 @@ Verified against the live 26.07 box:
       or two polls, not one each.
     - The public read methods keep pfrest's signatures (`test_backend.py`
       enforces it); fresh reads go through private helpers.
+    - **0.13.1 didn't lower the steady load** (still ~0.8 core). Timing every
+      poll GET one by one showed why: **pf tables** cost the most. That's one
+      request per table (30 on the live box). The tables are tiny (largest
+      15 entries, 7 KB for all 30), but each request costs the controller
+      1–2 s, and with the integration's own requests queued, up to 8 s. That's
+      ~36 s of request time per poll, more than the rest of the poll together.
+      So `get_pf_tables` is cached for `TABLES_TTL` (300 s), and removing an
+      entry clears it.
+    - Other costs measured, single requests: `/system/status` 3.7–10.5 s
+      (read every poll); NAT lists ~533 KB each (full catalogue, now cached);
+      rules ~228 KB per interface.
 - **Writes (phase 4)**, verified on the live box on 2026-11-17 with the
   user's approval for each test:
   - **Rule toggles:** `POST /firewall/rules/interface/{if}/toggle/{id}
