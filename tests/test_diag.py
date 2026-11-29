@@ -246,6 +246,30 @@ async def test_pf_tables_client():
     assert after["count"] == 0
 
 
+async def test_pf_tables_are_cached_until_an_entry_is_removed():
+    """Tables are read once per TABLES_TTL; removing an entry clears the cache."""
+    client = _client()
+    calls: list[str] = []
+
+    async def get(path, **params):
+        calls.append(path)
+        if path == "/diag/tables":
+            return {"tables": [{"table_name": "sshguard"}]}
+        return {"table_name": "sshguard", "entries": ["203.0.113.7"]}
+
+    client._get = get
+    first = await client.get_pf_tables()
+    assert await client.get_pf_tables() is first
+    assert calls == ["/diag/tables", "/diag/tables/sshguard"]
+
+    client._request = AsyncMock(return_value={"table_name": "sshguard", "entries": []})
+    await client.remove_pf_table_entry("sshguard", "203.0.113.7")
+    assert client._pf_tables is None
+
+    await client.get_pf_tables()
+    assert calls.count("/diag/tables") == 2
+
+
 async def test_remove_table_entry_action(hass: HomeAssistant):
     """A write: it runs with or without asking for the response."""
     client = MagicMock()
