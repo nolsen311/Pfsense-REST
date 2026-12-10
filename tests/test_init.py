@@ -273,7 +273,7 @@ async def test_install_is_opt_in(hass: HomeAssistant):
 
 @pytest.mark.asyncio
 async def test_install_when_enabled_warns_and_tracks_progress(hass: HomeAssistant):
-    """Opted in: warning shown, install starts, in progress until the version moves."""
+    """Opted in: reboot notice shown, install starts, in progress until the version moves."""
     client = _full_client_mock()
     client.get_firmware_update_info.return_value = _UPDATE_INFO
     entry = _netgate_entry({"firmware_install_unverified": True})
@@ -281,7 +281,7 @@ async def test_install_when_enabled_warns_and_tracks_progress(hass: HomeAssistan
 
     state = hass.states.get(UPDATE_ENTITY)
     assert state.attributes["supported_features"] & UpdateEntityFeature.INSTALL
-    assert "not been verified" in state.attributes["release_summary"]
+    assert "reboots" in state.attributes["release_summary"]
 
     await hass.services.async_call(
         "update", "install", {"entity_id": UPDATE_ENTITY}, blocking=True

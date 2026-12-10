@@ -433,8 +433,9 @@ Verified against the live 26.07 box:
     - Install then remove of `pfSense-pkg-nut`: listed 31 s after install,
       gone 9 s after `DELETE /system/package/name/pfSense-pkg-nut` (full
       name).
-    - The whole sequence runs only on a real upgrade, so it's still
-      unverified like the firmware install. `_http(raw=True)` returns bytes
+    - The whole sequence runs only on a real upgrade and is still
+      unverified: the 2026-12-01 firmware test was a plain install (no
+      snapshot, no config backup). Nate will test it himself. `_http(raw=True)` returns bytes
       for 2xx responses.
 - **DNS resolver** (Netgate only):
   - `GET /services/dnsresolver/status` returns `{speed, stats}`, from
@@ -496,14 +497,18 @@ Verified against the live 26.07 box:
   - `GET /diag/dns?host=` gives `{results: [{type, data}], timings:
     [{server, time: "7 msec"}]}`.
   - Verified live on 2026-11-17. They change nothing on the box.
-- **Firmware install (opt-in, UNVERIFIED):**
+- **Firmware install (opt-in by design):**
+  - **Verified on 2026-12-01:** the Netgate 6100 upgraded 26.07.1 →
+    26.07.2 through HA's install action (plain install; safe upgrade and
+    "Back up first" were off).
   - Netgate entries get an Install button only when the option
     `firmware_install_unverified` (`CONF_FIRMWARE_INSTALL_UNVERIFIED`,
-    default off) is on. While it's on, the entity's `release_summary`
-    warns that the path is unverified.
+    default off) is on. It stays opt-in on purpose so nobody upgrades a
+    firewall by accident. The key keeps its old name because renaming it
+    would drop existing users' setting. While it's on, `release_summary`
+    says the firewall reboots during the upgrade.
   - `start_firmware_update()` sends `POST /system/update {"firmware_branch":
-    <current branch>}`, taken from the spec. A dropped connection counts as
-    started. The client then re-reads `/system/update` every 60 s instead
+    <current branch>}`. A dropped connection counts as started. The client then re-reads `/system/update` every 60 s instead
     of hourly, until the installed version changes.
   - The entity declares `INSTALL | PROGRESS` and stays `in_progress` until
     the installed version changes, or for at most 2 h. Without `PROGRESS`, HA
@@ -512,12 +517,6 @@ Verified against the live 26.07 box:
   - pfrest raises `PfSenseUnsupportedError`. `/system/update/progress`
     (`messages`, `completed`, timestamps) is unused because `completed`'s
     meaning is unknown: it reads 0 after a finished check.
-  - **To remove the gate once a real upgrade is verified:**
-    1. Drop the option (const, options-flow field, strings).
-    2. Make `_install_allowed` mean "backend is Netgate".
-    3. Delete `UNVERIFIED_SUMMARY` and the `release_summary` override.
-    4. Remove the LIVE-CHECK note on `start_firmware_update`.
-    5. Update the tests that assert opt-in.
 - **Reconfigure** (`async_step_reconfigure`, a menu of
   `reconfigure_<auth method>` steps):
   - It switches an entry between backends, auth methods, URLs or

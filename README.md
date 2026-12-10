@@ -209,10 +209,9 @@ want in the entity settings.
   - Netgate API only. The REST API package has no source for it, so the entity
     is unavailable there.
   - The status is checked once an hour.
-  - **Install is experimental and off by default.** Turn on **Allow firmware
-    install from Home Assistant** in the options to get an Install button.
-    The upgrade has not been verified on hardware yet, and the entity shows a
-    warning saying so while the option is on.
+  - **Install is off by default.** Turn on **Allow firmware install from
+    Home Assistant** in the options to get an Install button. It has been
+    tested on a Netgate 6100 (26.07.1 to 26.07.2).
   - The firewall reboots during the upgrade, so Home Assistant loses its
     connection until it's back. The entity shows "installing" until the new
     version is reported.

@@ -534,8 +534,8 @@ class NetgateClient:
     async def start_firmware_update(self) -> None:
         """Start a base-system upgrade on the current firmware branch.
 
-        LIVE-CHECK (unverified on hardware): ``POST /system/update
-        {"firmware_branch": ...}`` is taken from the spec. The box reboots
+        ``POST /system/update {"firmware_branch": ...}``, verified on a
+        Netgate 6100 upgrading 26.07.1 to 26.07.2 (2026-12-01). The box reboots
         during the upgrade, so a dropped connection counts as started. Until
         the installed version changes, the update status is re-read every
         minute instead of hourly.
