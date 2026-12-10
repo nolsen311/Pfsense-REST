@@ -186,6 +186,94 @@ None are implemented yet.
   sensors).
 - Per-lease DHCP actions (`/services/dhcp/leases/{ip}`).
 
+## Compared with other pfSense integrations
+
+How this integration compares with the other pfSense integrations for Home
+Assistant. Reviewed on 2026-12-10 from each project's code and README.
+
+### The integrations
+
+| Integration | Install | Talks to pfSense through | Latest release / last code change | Works once PHP is removed |
+| --- | --- | --- | --- | --- |
+| **This one** (`nolsen311/Pfsense-REST`) | HACS custom repo | Netgate API, or the REST API package | v0.13.2, 2026-11-29 | Yes on the Netgate API, except the two PHP rows in [Shell and PHP dependencies](#shell-and-php-dependencies) |
+| [travisghansen/hass-pfsense](https://github.com/travisghansen/hass-pfsense) | **HACS default list** | XML-RPC (built in to pfSense) | v0.6.7, last change 2025-12-17 (an HA 2025.12 fix) | No: XML-RPC is part of pfSense's PHP code |
+| [DonTranQuiL/Pfsense-pro](https://github.com/DonTranQuiL/Pfsense-pro) (our upstream) | HACS custom repo / Marketplace | XML-RPC | v2.0.1b0, 2026-11-05 | No |
+| [sdrapha/…-pfsense-gateways](https://github.com/sdrapha/home-assistant-custom-components-pfsense-gateways) | HACS default list | A PHP script you install on pfSense | 2023-06-09 | No |
+
+Not compared:
+
+- [slflowfoon/hass-pfsense](https://github.com/slflowfoon/hass-pfsense) is a
+  small fork of travisghansen's that adds CA certificate expiry sensors.
+- FauxAPI-based integrations (e.g. `JOHLC/pfSense-FauxAPI-ha`) are archived
+  and deprecated.
+- Home Assistant core has no pfSense integration. People also use the
+  generic SNMP integration or MQTT scripts, which give sensors only.
+- OPNsense integrations (`travisghansen/hass-opnsense`) are for a different
+  firewall.
+
+Both XML-RPC integrations need a user with the `System - HA node sync`
+privilege, which is full control of the firewall. This one can run with a
+narrower user (read-only groups, plus write groups only for what you
+control).
+
+### Capabilities
+
+"Netgate" is this integration on the Netgate API. Cells for the other two are
+what their code offers; we haven't run them.
+
+| Capability | This (Netgate) | hass-pfsense | Pfsense-pro |
+| --- | --- | --- | --- |
+| System sensors: CPU %, memory %, temperature, load, uptime, WAN IP | ✅ | ✅ | ✅ |
+| Disk / per-filesystem usage | ❌ | ✅ | ✅ |
+| CPU frequency, boot time, mbuf counts, memory byte breakdown | ❌ | ✅ | ✅ |
+| Interface traffic, errors and rates | ✅ | ✅ | ✅ |
+| Interface **blocked** traffic counters | ❌ (data fetched, no sensor) | ✅ | ✅ |
+| Gateway status, delay, loss | ✅ | ✅ | ✅ |
+| OpenVPN server stats | 🟡 | ✅ | ✅ |
+| CARP status and VIP sensors | 🟡 | ✅ | ✅ |
+| DHCP lease counts | ✅ | ✅ | ✅ |
+| State table usage | ✅ | ✅ | ✅ |
+| pfBlockerNG block counts | ❌ | ❌ | ✅ |
+| Pending notices sensor | ✅ 🐚 | ✅ | ✅ |
+| File / close notice actions | ❌ | ✅ | ✅ |
+| Firewall rule switches (shows GUI-disabled rules correctly) | ✅ | ✅ | ✅ |
+| NAT port-forward and outbound switches | 🟡 | ✅ | ✅ |
+| Service start/stop switches | ✅ 🐚 | ✅ | ✅ |
+| Device tracker from ARP | ✅ | ✅ | ✅ |
+| Firmware update entity | ✅ | ✅ | ✅ |
+| Firmware install from HA | 🟡 opt-in | ✅ | ✅ |
+| Safe upgrade (snapshot, encrypted backup, package handling) | 🟡 | ❌ | ❌ |
+| Add-on package updates | ✅ | ❌ | ❌ |
+| Certificate expiry sensors + repair | ✅ | ❌ | ❌ |
+| NTP, Dynamic DNS, boot environment, DNS resolver RTT | ✅ | ❌ | ❌ |
+| Firewall schedule sensors | ✅ | ❌ | ❌ |
+| pf table sensors + remove entry | ✅ | ❌ | ❌ |
+| Ping, traceroute, port test, DNS lookup actions | ✅ | ❌ | ❌ |
+| Alias add/remove action | ✅ | ❌ | ✅ |
+| Kill states, reset state table, WOL, default gateway, reboot/halt | ✅ / 🟡 (see [Actions](#actions-services-and-buttons)) | ✅ | ✅ |
+| Reboot / halt / reset-states buttons | ✅ | ❌ | ✅ |
+| `exec_command` | ✅ 🐚 | ✅ | ✅ |
+| `exec_php` | ❌ | ✅ | ✅ |
+| Health entities, repairs, diagnostics download | ✅ | ❌ | ❌ |
+| Change backend or credentials in place (Reconfigure) | ✅ | ❌ | ❌ |
+| Lovelace dashboard card | ❌ | ❌ | ✅ |
+
+### What this means
+
+- **What we lack that they have:** disk usage, the extra system detail
+  sensors (CPU frequency, boot time, mbuf and memory counts), interface
+  blocked counters, pfBlockerNG counts, the notice actions, `exec_php` and a
+  dashboard card. Blocked counters are the cheapest win, since the Netgate API
+  already returns them. `exec_php` and the notice actions need PHP, so adding
+  them would go against the Netgate-only goal.
+- **Where we're ahead:** everything built on the Netgate API (packages,
+  certificates, NTP, Dynamic DNS, boot environments, schedules, pf tables,
+  diagnostics actions), the safe upgrade, health and repairs, a
+  least-privilege user, and a transport that survives PHP removal.
+- **Their outlook:** both XML-RPC integrations stop working when Netgate
+  removes PHP. hass-pfsense is the one most users have (HACS default), and
+  its only code change in the last 12 months was an HA 2025.12 fix.
+
 ## Keeping this current
 
 Update this file in the same PR that adds a capability, verifies a 🟡 path on
