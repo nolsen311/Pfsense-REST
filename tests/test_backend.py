@@ -4,7 +4,7 @@ import inspect
 
 import pytest
 
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     BACKEND_NETGATE,
     BACKEND_PFREST,
     Client,

@@ -44,4 +44,4 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest -v tests/ --cov=custom_components/pfsense/ --cov-report=xml
+          pytest -v tests/ --cov=custom_components/pfsense_rest/ --cov-report=xml

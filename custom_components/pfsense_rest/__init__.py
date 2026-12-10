@@ -621,13 +621,13 @@ class PfSenseEntity(CoordinatorEntity, RestoreEntity):
     async def service_start_service(
         self, service_name: str, service: dict | str | None = None
     ):
-        """Handle the pfsense.start_service service call."""
+        """Handle the pfsense_rest.start_service service call."""
         await self._get_pfsense_client().start_service(service_name, service)
 
     async def service_stop_service(
         self, service_name: str, service: dict | str | None = None
     ):
-        """Handle the pfsense.stop_service service call."""
+        """Handle the pfsense_rest.stop_service service call."""
         await self._get_pfsense_client().stop_service(service_name, service)
 
     async def service_restart_service(
@@ -636,7 +636,7 @@ class PfSenseEntity(CoordinatorEntity, RestoreEntity):
         only_if_running: int | str | bool | None = False,
         service: dict | str | None = None,
     ):
-        """Handle the pfsense.restart_service service call."""
+        """Handle the pfsense_rest.restart_service service call."""
         client = self._get_pfsense_client()
         if str(only_if_running).lower() in ["true", "1"]:
             await client.restart_service_if_running(service_name, service)
@@ -644,29 +644,29 @@ class PfSenseEntity(CoordinatorEntity, RestoreEntity):
             await client.restart_service(service_name, service)
 
     async def service_reset_state_table(self):
-        """Handle the pfsense.reset_state_table service call."""
+        """Handle the pfsense_rest.reset_state_table service call."""
         await self._get_pfsense_client().reset_state_table()
 
     async def service_kill_states(self, source: str, destination: str | None = None):
-        """Handle the pfsense.kill_states service call."""
+        """Handle the pfsense_rest.kill_states service call."""
         await self._get_pfsense_client().kill_states(source, destination)
 
     async def service_system_halt(self):
-        """Handle the pfsense.system_halt service call."""
+        """Handle the pfsense_rest.system_halt service call."""
         await self._get_pfsense_client().system_halt()
 
     async def service_system_reboot(self):
-        """Handle the pfsense.system_reboot service call."""
+        """Handle the pfsense_rest.system_reboot service call."""
         await self._get_pfsense_client().system_reboot()
 
     async def service_send_wol(self, interface: str, mac: str):
-        """Handle the pfsense.send_wol service call."""
+        """Handle the pfsense_rest.send_wol service call."""
         await self._get_pfsense_client().send_wol(interface, mac)
 
     async def service_set_default_gateway(self, gateway: str, ip_version: str):
-        """Handle the pfsense.set_default_gateway service call."""
+        """Handle the pfsense_rest.set_default_gateway service call."""
         await self._get_pfsense_client().set_default_gateway(gateway, ip_version)
 
     async def service_exec_command(self, command: str, background: bool = False):
-        """Handle the pfsense.exec_command service call."""
+        """Handle the pfsense_rest.exec_command service call."""
         await self._get_pfsense_client().exec_command(command, background)

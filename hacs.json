@@ -1,6 +1,5 @@
 {
-  "name": "Pfsense REST",
+  "name": "pfSense REST",
   "content_in_root": false,
-  "country": "US",
-  "homeassistant": "2026.1.0"
+  "homeassistant": "2026.3.0"
 }

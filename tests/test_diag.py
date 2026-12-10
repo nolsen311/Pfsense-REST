@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.pfsense.const import DOMAIN, PFSENSE_CLIENT
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.const import DOMAIN, PFSENSE_CLIENT
+from custom_components.pfsense_rest.pypfsense import (
     NetgateClient,
     PfSenseAPIError,
     PfSenseUnsupportedError,
     diag,
 )
-from custom_components.pfsense.services import ServiceRegistrar
+from custom_components.pfsense_rest.services import ServiceRegistrar
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 

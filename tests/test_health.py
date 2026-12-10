@@ -8,9 +8,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.const import CONF_API_KEY, COORDINATOR, DOMAIN, HEALTH
-from custom_components.pfsense.diagnostics import async_get_config_entry_diagnostics
-from custom_components.pfsense.health import (
+from custom_components.pfsense_rest.const import (
+    CONF_API_KEY,
+    COORDINATOR,
+    DOMAIN,
+    HEALTH,
+)
+from custom_components.pfsense_rest.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+from custom_components.pfsense_rest.health import (
     FAILURES_BEFORE_ISSUE,
     KIND_API_ERROR,
     KIND_API_MISSING,
@@ -24,7 +31,7 @@ from custom_components.pfsense.health import (
     HealthTracker,
     classify,
 )
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     PfSenseAPIError,
     PfSenseAuthError,
     PfSenseConnectionError,
@@ -122,9 +129,9 @@ def _entry():
 @contextmanager
 def _patched(client, cache=None):
     with (
-        patch("custom_components.pfsense.client_from_config", return_value=client),
-        patch("custom_components.pfsense.async_load_cache", return_value=cache),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.client_from_config", return_value=client),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=cache),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         yield
 
@@ -392,7 +399,9 @@ def test_expiring_certificates():
     """In-use certs within 14 days (or past) are listed; others are not."""
     from datetime import UTC, datetime  # noqa: PLC0415
 
-    from custom_components.pfsense.health import expiring_certificates  # noqa: PLC0415
+    from custom_components.pfsense_rest.health import (  # noqa: PLC0415
+        expiring_certificates,
+    )
 
     now = datetime(2027, 1, 10, tzinfo=UTC)
     state = {

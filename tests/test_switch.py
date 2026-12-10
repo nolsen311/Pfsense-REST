@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.switch import PfSenseServiceSwitch
+from custom_components.pfsense_rest.switch import PfSenseServiceSwitch
 from homeassistant.components.switch import SwitchEntityDescription
 
 
@@ -24,12 +24,12 @@ def mock_coordinator():
 
 @pytest.mark.asyncio
 @patch(
-    "custom_components.pfsense.PfSenseEntity.pfsense_device_unique_id",
+    "custom_components.pfsense_rest.PfSenseEntity.pfsense_device_unique_id",
     new_callable=PropertyMock,
     return_value="test",
 )
 @patch(
-    "custom_components.pfsense.PfSenseEntity.pfsense_device_name",
+    "custom_components.pfsense_rest.PfSenseEntity.pfsense_device_name",
     new_callable=PropertyMock,
     return_value="pfSense",
 )

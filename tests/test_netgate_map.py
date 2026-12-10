@@ -8,7 +8,7 @@ import aiohttp
 from aioresponses import aioresponses
 import pytest
 
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     NetgateClient,
     PfSenseAPIError,
     netgate_map as nm,
@@ -634,7 +634,7 @@ async def test_get_dyndns_reads_cache_files():
     """One shell call reads every entry's caches; no shell still lists entries."""
     from unittest.mock import AsyncMock  # noqa: PLC0415
 
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         NetgateClient,
         PfSensePrivilegeError,
     )
@@ -804,7 +804,7 @@ async def test_create_boot_environment_posts_quick_and_drops_cache():
     """The snapshot is POST /system/bootenv/quick, and the list is re-read after."""
     from unittest.mock import AsyncMock  # noqa: PLC0415
 
-    from custom_components.pfsense.pypfsense import NetgateClient  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import NetgateClient  # noqa: PLC0415
 
     client = NetgateClient(
         "https://pf.example:8443", object(), username="u", password="p"

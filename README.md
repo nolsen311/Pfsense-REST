@@ -72,7 +72,7 @@ a Marketplace search. Add it by link instead:
 1. Go to **Settings → Marketplace**, then select **Add from link** in the
    upper-right corner.
 2. Enter `https://github.com/nolsen311/Pfsense-REST`, select **Add**, then open
-   **pfSense Pro** and select **Install**. Setup starts right away; no restart
+   **pfSense REST** and select **Install**. Setup starts right away; no restart
    is needed.
 
 ### HACS (Home Assistant before 2026.11)
@@ -84,16 +84,33 @@ a Marketplace search. Add it by link instead:
    https://github.com/nolsen311/Pfsense-REST
    ```
 
-3. Download **pfSense Pro**, then restart Home Assistant.
+3. Download **pfSense REST**, then restart Home Assistant.
 4. Go to **Settings → Devices & Services → Add Integration** and search for
    **pfSense**.
 
 ### Manual
 
 1. Download the latest release.
-2. Copy the `custom_components/pfsense` folder into your Home Assistant
+2. Copy the `custom_components/pfsense_rest` folder into your Home Assistant
    `config/custom_components/` directory.
 3. Restart Home Assistant and add the integration as above.
+
+### Upgrading from 0.13 or earlier
+
+Version 0.14.0 renamed the integration's domain from `pfsense` to
+`pfsense_rest`, so it no longer clashes with
+[travisghansen/hass-pfsense](https://github.com/travisghansen/hass-pfsense) and
+can be listed in the default catalog. Home Assistant treats it as a new
+integration, so existing setups need a one-time move:
+
+1. Note any automations or scripts that call `pfsense.*` services; they become
+   `pfsense_rest.*`.
+2. Delete the old pfSense entry under **Settings → Devices & Services**.
+3. Update to 0.14.0, delete `config/custom_components/pfsense` if it is still
+   there, and restart Home Assistant.
+4. Add the integration again. Entity IDs are built from the firewall's name, so
+   they come back the same once the old entities are gone, but their history
+   starts fresh.
 
 ---
 
@@ -286,14 +303,14 @@ the firewall is unreachable:
 
 | Service | What it does |
 | --- | --- |
-| `pfsense.update_alias` | Add or remove an address from a host alias, apply the ruleset, and optionally kill matching states so the change takes effect immediately. |
-| `pfsense.start_service` / `stop_service` / `restart_service` | Control a pfSense daemon by name. |
-| `pfsense.set_default_gateway` | Set the IPv4 or IPv6 default gateway and apply routing. |
-| `pfsense.kill_states` | Drop firewall states for a source (and optional destination). |
-| `pfsense.reset_state_table` | Flush the entire state table. |
-| `pfsense.send_wol` | Send a Wake-on-LAN packet from a pfSense interface. |
-| `pfsense.system_reboot` / `system_halt` | Reboot or halt the firewall. |
-| `pfsense.exec_command` | Run a shell command on the firewall. On the REST API package the output is cut at 1024 characters. |
+| `pfsense_rest.update_alias` | Add or remove an address from a host alias, apply the ruleset, and optionally kill matching states so the change takes effect immediately. |
+| `pfsense_rest.start_service` / `stop_service` / `restart_service` | Control a pfSense daemon by name. |
+| `pfsense_rest.set_default_gateway` | Set the IPv4 or IPv6 default gateway and apply routing. |
+| `pfsense_rest.kill_states` | Drop firewall states for a source (and optional destination). |
+| `pfsense_rest.reset_state_table` | Flush the entire state table. |
+| `pfsense_rest.send_wol` | Send a Wake-on-LAN packet from a pfSense interface. |
+| `pfsense_rest.system_reboot` / `system_halt` | Reboot or halt the firewall. |
+| `pfsense_rest.exec_command` | Run a shell command on the firewall. On the REST API package the output is cut at 1024 characters. |
 
 Each service is routed through an integration entity, so calls take an
 `entity_id` of any pfSense entity (used only to select the target firewall).
@@ -311,14 +328,14 @@ They take a `config_entry_id` only if you have more than one firewall.
 
 | Action | Returns |
 | --- | --- |
-| `pfsense.ping` | `reachable`, `transmitted`, `received`, `loss_percent`, `rtt_min_ms` / `rtt_avg_ms` / `rtt_max_ms` / `rtt_stddev_ms`, and the raw `output`. `count` 1–20, optional `source` interface. |
-| `pfsense.traceroute` | `hops`: each with its `replies` (address and times), plus `reached` and `output`. Uses UDP. `max_hops` 1–30; a silent hop takes about 15 s. |
-| `pfsense.test_port` | `open` true/false and the message, for a TCP connection to `host`:`port`. |
-| `pfsense.dns_lookup` | `records` (type and data), and `servers`, each resolver's response time in ms. |
-| `pfsense.remove_table_entry` | Removes an address or network from a pf table, e.g. to unblock a host that sshguard locked out, and returns the table's count after. **This one changes the firewall**: the running table only, so an alias table comes back on the next filter reload. pfSense refuses it for `bogons`. |
+| `pfsense_rest.ping` | `reachable`, `transmitted`, `received`, `loss_percent`, `rtt_min_ms` / `rtt_avg_ms` / `rtt_max_ms` / `rtt_stddev_ms`, and the raw `output`. `count` 1–20, optional `source` interface. |
+| `pfsense_rest.traceroute` | `hops`: each with its `replies` (address and times), plus `reached` and `output`. Uses UDP. `max_hops` 1–30; a silent hop takes about 15 s. |
+| `pfsense_rest.test_port` | `open` true/false and the message, for a TCP connection to `host`:`port`. |
+| `pfsense_rest.dns_lookup` | `records` (type and data), and `servers`, each resolver's response time in ms. |
+| `pfsense_rest.remove_table_entry` | Removes an address or network from a pf table, e.g. to unblock a host that sshguard locked out, and returns the table's count after. **This one changes the firewall**: the running table only, so an alias table comes back on the next filter reload. pfSense refuses it for `bogons`. |
 
 ```yaml
-- action: pfsense.ping
+- action: pfsense_rest.ping
   data:
     host: 1.1.1.1
     count: 5
@@ -340,7 +357,7 @@ trigger:
     entity_id: binary_sensor.perimeter_intrusion_alert
     to: "on"
 action:
-  - service: pfsense.update_alias
+  - service: pfsense_rest.update_alias
     data:
       entity_id: binary_sensor.pfsense_carp_status
       alias_name: Isolation
@@ -357,7 +374,7 @@ trigger:
   - platform: time
     at: "08:00:00"
 action:
-  - service: pfsense.update_alias
+  - service: pfsense_rest.update_alias
     data:
       entity_id: binary_sensor.pfsense_carp_status
       alias_name: vpn_clients

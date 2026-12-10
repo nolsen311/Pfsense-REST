@@ -8,13 +8,13 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense import safe_upgrade as su
-from custom_components.pfsense.const import (
+from custom_components.pfsense_rest import safe_upgrade as su
+from custom_components.pfsense_rest.const import (
     CONF_FIRMWARE_BACKUP_PASSWORD,
     CONF_FIRMWARE_KEEP_PACKAGES,
     DOMAIN,
 )
-from custom_components.pfsense.pypfsense import PfSenseAPIError
+from custom_components.pfsense_rest.pypfsense import PfSenseAPIError
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir

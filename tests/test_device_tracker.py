@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from custom_components.pfsense.device_tracker import lookup_mac
+from custom_components.pfsense_rest.device_tracker import lookup_mac
 
 
 def test_lookup_mac():
