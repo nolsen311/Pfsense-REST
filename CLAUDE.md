@@ -594,6 +594,10 @@ upstream `17c399c` (2026-11-05); fork point was `89ccddc` (2026-06-17).
 Everything below the migration plan is done and released. This section is the
 current state of the repo — read it before touching tooling, tests or a release.
 
+`docs/feature-matrix.md` is the per-backend capability matrix (linked from
+the README). Update it in the same PR that adds a capability, verifies a
+LIVE-CHECK path, or removes something.
+
 ### Identity
 
 - Repo: `nolsen311/Pfsense-REST` (was `Pfsense-REST` created from, then
