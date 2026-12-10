@@ -56,7 +56,9 @@ Assistant.
 
 The [feature matrix](docs/feature-matrix.md) lists every capability with
 its support on each backend, which paths are still unverified on hardware,
-and the gaps left before the REST API package can be dropped.
+and the gaps left before the REST API package can be dropped. It also
+[compares this integration with the other pfSense integrations](docs/feature-matrix.md#compared-with-other-pfsense-integrations)
+for Home Assistant.
 
 ---
 
