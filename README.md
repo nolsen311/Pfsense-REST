@@ -54,6 +54,10 @@ Assistant.
 > New setups should use the Netgate API. To move an existing entry, see
 > [Switching to the Netgate API](#switching-to-the-netgate-api).
 
+The [feature matrix](docs/feature-matrix.md) lists every capability with
+its support on each backend, which paths are still unverified on hardware,
+and the gaps left before the REST API package can be dropped.
+
 ---
 
 ## Installation
@@ -435,7 +439,8 @@ The integration checks that the new connection reaches the same firewall
 before it changes anything. Entities, history and automations are kept, and
 the old API key is removed from the entry.
 
-Differences after switching:
+Differences after switching (the full list is in the
+[feature matrix](docs/feature-matrix.md)):
 - Rule switches show the correct on/off state for rules disabled in the
   pfSense web UI. The REST API package reports those as enabled.
 - New switches appear for the `coredns` service and for outbound NAT rules.
