@@ -35,10 +35,9 @@ _LOGGER = logging.getLogger(__name__)
 # Give up showing "installing" if the version hasn't changed after this long.
 INSTALL_TIMEOUT = 2 * 3600
 PACKAGE_INSTALL_TIMEOUT = 30 * 60
-UNVERIFIED_SUMMARY = (
-    "Experimental: installing from Home Assistant has not been verified on "
-    "hardware yet. The firewall reboots during the upgrade, and Home Assistant "
-    "loses its connection until it is back."
+INSTALL_SUMMARY = (
+    "The firewall reboots during the upgrade, and Home Assistant loses its "
+    "connection until it is back."
 )
 SAFE_UPGRADE_SUMMARY = (
     "Safe upgrade is on: Install takes a boot environment snapshot, saves an "
@@ -120,8 +119,8 @@ class PfSenseUpdate(PfSenseEntity, UpdateEntity):
 
         # The Netgate API reports installed/latest base-system versions
         # (``/system/update``); pfrest has no such data, so the entity is
-        # unavailable there. Install is Netgate-only and opt-in (see
-        # CONF_FIRMWARE_INSTALL_UNVERIFIED) until verified on hardware.
+        # unavailable there. Install is Netgate-only and opt-in by design (see
+        # CONF_FIRMWARE_INSTALL_UNVERIFIED; the key predates the hardware test).
 
     @property
     def device_class(self):
@@ -216,12 +215,12 @@ class PfSenseFirmwareUpdatesAvailableUpdate(PfSenseUpdate):
 
     @property
     def release_summary(self) -> str | None:
-        """Warn next to the Install button while the path is unverified."""
+        """Say what Install does, next to the button."""
         if not self._install_allowed:
             return None
         if self._safe_upgrade is not None:
-            return f"{UNVERIFIED_SUMMARY} {SAFE_UPGRADE_SUMMARY}"
-        return UNVERIFIED_SUMMARY
+            return f"{INSTALL_SUMMARY} {SAFE_UPGRADE_SUMMARY}"
+        return INSTALL_SUMMARY
 
     @property
     def in_progress(self):
@@ -242,13 +241,13 @@ class PfSenseFirmwareUpdatesAvailableUpdate(PfSenseUpdate):
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any
     ) -> None:
-        """Start the base-system upgrade (Netgate API, opt-in, unverified)."""
+        """Start the base-system upgrade (Netgate API, opt-in)."""
         if not self._install_allowed:
             raise HomeAssistantError(
                 "Firmware install is not enabled for this pfSense entry"
             )
         _LOGGER.warning(
-            "Starting an unverified pfSense firmware upgrade from %s on %s",
+            "Starting a pfSense firmware upgrade from %s on %s",
             self.installed_version,
             self.config_entry.title,
         )

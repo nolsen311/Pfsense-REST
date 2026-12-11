@@ -99,7 +99,7 @@ hardware test (see `CLAUDE.md`, "Findings from live hardware").
 | Capability | Netgate API | REST API pkg | Notes |
 | --- | --- | --- | --- |
 | Firmware update available (installed vs latest) | ✅ | ❌ | pfrest has no base-system update source. |
-| Firmware install | 🟡 | ❌ | Opt-in, gated behind `firmware_install_unverified`. Not yet run on a real upgrade. |
+| Firmware install | ✅ (opt-in) | ❌ | Off by default; turn on **Allow firmware install from Home Assistant**. Verified 26.07.1 → 26.07.2 on a Netgate 6100 (2026-12-01). |
 | Safe firmware upgrade (snapshot, encrypted backup, remove/reinstall packages) | 🟡 | ❌ | Each step verified separately; the whole sequence only runs on a real upgrade. |
 | "Back up first" (boot environment snapshot) | ✅ | ❌ | |
 | Add-on package update entities + install | ✅ | ❌ | pfrest's `/system/packages` 500s. |
@@ -241,7 +241,7 @@ what their code offers; we haven't run them.
 | Service start/stop switches | ✅ 🐚 | ✅ | ✅ |
 | Device tracker from ARP | ✅ | ✅ | ✅ |
 | Firmware update entity | ✅ | ✅ | ✅ |
-| Firmware install from HA | 🟡 opt-in | ✅ | ✅ |
+| Firmware install from HA | ✅ (opt-in) | ✅ | ✅ |
 | Safe upgrade (snapshot, encrypted backup, package handling) | 🟡 | ❌ | ❌ |
 | Add-on package updates | ✅ | ❌ | ❌ |
 | Certificate expiry sensors + repair | ✅ | ❌ | ❌ |
