@@ -417,7 +417,7 @@ Verified against the live 26.07 box:
     snapshot → `POST /diag/backup {area:"", norrd, enc, pwd}` → remove
     packages → `start_firmware_update` → (coordinator sees the new
     `installed_version`) → reinstall.
-  - The plan is in `Store` `pfsense.safe_upgrade.<entry_id>` and saved after
+  - The plan is in `Store` `pfsense_rest.safe_upgrade.<entry_id>` and saved after
     every step. On load, a plan cut off before the upgrade counts as failed,
     and `reinstalling` resumes.
   - **`Nexus` is always kept**: removing it kills the API mid-sequence.
@@ -601,11 +601,19 @@ LIVE-CHECK path, or removes something.
 
 - Repo: `nolsen311/Pfsense-REST` (was `Pfsense-REST` created from, then
   **de-forked** from, `DonTranQuiL/Pfsense-pro` so PRs don't land upstream).
-  HACS name is "Pfsense Pro"; integration `domain` is `pfsense`.
-- The `pfsense` domain shares its brand icon with `travisghansen/hass-pfsense`
-  via `home-assistant/brands` (`custom_integrations/pfsense/`, added upstream in
-  2021). Nothing icon-related lives in this repo; a 0-byte `brand/icon.png` stub
-  is dead weight. Changing the domain would forfeit the inherited icon.
+  HACS name is "pfSense REST"; integration `domain` is **`pfsense_rest`**
+  (folder `custom_components/pfsense_rest`, actions `pfsense_rest.*`).
+- The domain was `pfsense` until v0.14.0 (#41). It was renamed because
+  `travisghansen/hass-pfsense` holds `pfsense` in the HACS default catalog, and
+  two repos installing into one folder breaks the Marketplace. The rename is
+  breaking: existing installs remove and re-add the integration once, and
+  history doesn't carry over (README "Upgrading from 0.13").
+- The icon ships in-repo at `custom_components/pfsense_rest/brand/`
+  (`icon.png`, `icon@2x.png`; supported since HA 2026.3, which is why
+  `hacs.json` requires 2026.3.0). We no longer borrow the `pfsense` brand from
+  `home-assistant/brands`.
+- Older notes below that say `pfsense.<action>` (e.g. "Confirmed breaking
+  changes") describe the pre-0.14 domain.
 
 ### Authentication
 
@@ -631,7 +639,7 @@ which are mutually exclusive on the box:
   `pypfsense/__init__.py` builds the right client from config-entry data
   (`backend`, then `auth_method`). Both `async_setup_entry` and
   `config_flow.py` use it, and it's the patch target in tests
-  (`custom_components.pfsense.client_from_config` /
+  (`custom_components.pfsense_rest.client_from_config` /
   `...config_flow.client_from_config`).
 - **The box must have the method enabled** at System › REST API › Settings
   (`auth_methods`, default `["BasicAuth"]`). The `invalid_auth` string says so.
@@ -666,7 +674,7 @@ which are mutually exclusive on the box:
 ### Tests
 
 - `tests/` is a package (`tests/__init__.py`). Run:
-  `pytest -v tests/ --cov=custom_components/pfsense/`.
+  `pytest -v tests/ --cov=custom_components/pfsense_rest/`.
 - Uses `aioresponses` (not `respx`) for the client unit tests and
   `pytest-homeassistant-custom-component` for the entity/setup tests.
 - HA-version gotchas that were hit and fixed — keep them in mind:
@@ -680,14 +688,15 @@ which are mutually exclusive on the box:
 
 ### Release process
 
-1. Bump `custom_components/pfsense/manifest.json` `version` in a normal commit
+1. Bump `custom_components/pfsense_rest/manifest.json` `version` in a normal commit
    on the feature branch. **Never let the tag out-run the manifest** — that was
    the 0.9.x tag/manifest-lag bug.
 2. Merge to `main` (a merge commit or rebase, so per-commit history survives).
 3. Create a GitHub Release: tag `v<version>` on `main`, publish (not draft, not
    pre-release). `.github/workflows/release.yml` (trigger: `release: published`)
    **verifies `v<version>` == `manifest.json` version** and fails loudly on a
-   mismatch, then builds and attaches `pfsense.zip`. It no longer edits the
+   mismatch, then builds and attaches `pfsense_rest.zip` (named after the
+   integration folder). It no longer edits the
    manifest.
 4. `.github/workflows/release-drafter.yml` drafts notes from PR labels
    (config: `.github/release-drafter.yml`); its suggested version is a plain
@@ -706,7 +715,7 @@ which are mutually exclusive on the box:
   `v0.11.0` is the Netgate API backend: Reconfigure, firmware info and an
   opt-in install. It was published as **Latest**, skipping a pre-release
   because the repo has no known users yet.
-  It has **no `pfsense.zip`**: the repo's *immutable releases* setting was
+  It has **no `pfsense.zip`** (the asset's name before the rename): the repo's *immutable releases* setting was
   on, so release.yml couldn't attach the asset after publishing. The setting
   is now off. HACS installs from the tag, so nothing needs the zip.
   `v0.12.0` (Latest) adds the Tier 1 features from roadmap #21: package
@@ -715,6 +724,8 @@ which are mutually exclusive on the box:
   `v0.13.0` (Latest) adds the Tier 2 features: boot environments and "Back
   up first", the opt-in safe firmware upgrade, the diagnostics actions, DNS
   resolver RTT and schedule sensors, and pf tables (#29–#33).
+  `v0.14.0` (manifest bumped in #41, not yet released) renames the domain to
+  `pfsense_rest` for the HACS default store; see "Identity".
 
 ## Target environment (confirmed)
 
@@ -779,7 +790,7 @@ The risky part of this rewrite is not the HTTP calls — it is four shapes that
 other files are hard-coded to. Preserve them, or migrate deliberately.
 
 1. **Poll-state dict** built by `PfSenseData.update()` in
-   [custom_components/pfsense/__init__.py](custom_components/pfsense/__init__.py).
+   [custom_components/pfsense_rest/__init__.py](custom_components/pfsense_rest/__init__.py).
    Entities read `system_info`, `host_firmware_version`, `telemetry`, `config`,
    `services`, `carp_interfaces`, `carp_status`, `dhcp_leases`, `dhcp_stats`,
    `notices`, `arp_table`, `firmware_update_info`, `update_time`, `previous_state`
@@ -787,11 +798,11 @@ other files are hard-coded to. Preserve them, or migrate deliberately.
    removed — see below.)
 
 2. **`state["config"]`** is read in only two places:
-   [switch.py](custom_components/pfsense/switch.py) (`config.filter.rule`,
+   [switch.py](custom_components/pfsense_rest/switch.py) (`config.filter.rule`,
    `config.nat.rule`, `config.nat.outbound.rule` — used to *construct* the rule
    switch entities and read `tracker` / `created.time` / `descr` /
    `associated-rule-id` / `disabled`) and
-   [sensor.py:398](custom_components/pfsense/sensor.py#L398)
+   [sensor.py:398](custom_components/pfsense_rest/sensor.py#L398)
    (`config.system.dnsserver`). There is no raw-config endpoint by design.
    Replace with discrete fetches; `switch.py` entity construction is a rewrite,
    not a re-plumb.
@@ -810,8 +821,8 @@ other files are hard-coded to. Preserve them, or migrate deliberately.
 
 4. **Entity `unique_id` roots.** `slugify(system_info["netgate_device_id"])` feeds
    every entity's `unique_id` and the device-registry identifier
-   ([__init__.py:510](custom_components/pfsense/__init__.py#L510),
-   [device_tracker.py:44](custom_components/pfsense/device_tracker.py#L44)); rule
+   ([__init__.py:510](custom_components/pfsense_rest/__init__.py#L510),
+   [device_tracker.py:44](custom_components/pfsense_rest/device_tracker.py#L44)); rule
    switches key off `tracker`, NAT switches off `created.time`, CARP sensors off
    `uniqid`. **All four values are still exposed by REST** (`netgate_id`,
    `tracker`, `created_time`, `uniqid`), so no entity-registry migration is
@@ -820,7 +831,7 @@ other files are hard-coded to. Preserve them, or migrate deliberately.
 ## Actually-consumed client surface
 
 Roughly half of the old client is dead code — not referenced anywhere outside
-`custom_components/pfsense/pypfsense/`. **Do not port** `get_gateways`,
+`custom_components/pfsense_rest/pypfsense/`. **Do not port** `get_gateways`,
 `get_gateway`, `get_gateway_status`, `get_gateways_status`, `get_virtual_ips`,
 `get_carp_interface_status`, `get_interface`, `get_interface_by_description`,
 `get_configured_interface_descriptions`, `get_interfaces`, `arp_get_mac_by_ip`,
@@ -918,7 +929,7 @@ The methods the integration actually calls, and their REST replacements:
   **LIVE-CHECK** whether `id` accepts an IP string; if not, GET the table, find
   the row by `ip_address`, DELETE by numeric `id` (extra round-trip). This is
   called per connected tracked device per poll in
-  [device_tracker.py:315](custom_components/pfsense/device_tracker.py#L315) —
+  [device_tracker.py:315](custom_components/pfsense_rest/device_tracker.py#L315) —
   reconsider (only on transition to disconnected, or drop the behaviour).
 
 ### Gateways

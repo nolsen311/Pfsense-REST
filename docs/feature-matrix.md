@@ -10,7 +10,7 @@ stands between us and a Netgate-only integration.
   Netgate removes PHP from pfSense (see
   [pfrest discussion #962](https://github.com/pfrest/pfSense-pkg-RESTAPI/discussions/962)).
 
-Accurate as of **v0.13.2**, tested against pfSense 26.07 / 26.07.1 on a
+Accurate as of **v0.14.0** (domain `pfsense_rest`), tested against pfSense 26.07 / 26.07.1 on a
 Netgate 6100 with pfrest v2.10.2.
 
 **Goal:** the Netgate API matches or beats the REST API package on every row,
@@ -195,7 +195,7 @@ Assistant. Reviewed on 2026-12-10 from each project's code and README.
 
 | Integration | Install | Talks to pfSense through | Latest release / last code change | Works once PHP is removed |
 | --- | --- | --- | --- | --- |
-| **This one** (`nolsen311/Pfsense-REST`) | HACS custom repo | Netgate API, or the REST API package | v0.13.2, 2026-11-29 | Yes on the Netgate API, except the two PHP rows in [Shell and PHP dependencies](#shell-and-php-dependencies) |
+| **This one** (`nolsen311/Pfsense-REST`, domain `pfsense_rest`) | HACS custom repo | Netgate API, or the REST API package | v0.14.0 on `main` (latest release v0.13.2, 2026-11-29) | Yes on the Netgate API, except the two PHP rows in [Shell and PHP dependencies](#shell-and-php-dependencies) |
 | [travisghansen/hass-pfsense](https://github.com/travisghansen/hass-pfsense) | **HACS default list** | XML-RPC (built in to pfSense) | v0.6.7, last change 2025-12-17 (an HA 2025.12 fix) | No: XML-RPC is part of pfSense's PHP code |
 | [DonTranQuiL/Pfsense-pro](https://github.com/DonTranQuiL/Pfsense-pro) (our upstream) | HACS custom repo / Marketplace | XML-RPC | v2.0.1b0, 2026-11-05 | No |
 | [sdrapha/…-pfsense-gateways](https://github.com/sdrapha/home-assistant-custom-components-pfsense-gateways) | HACS default list | A PHP script you install on pfSense | 2023-06-09 | No |
