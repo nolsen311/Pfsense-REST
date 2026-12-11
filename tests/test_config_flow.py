@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.const import (
+from custom_components.pfsense_rest.const import (
     AUTH_METHOD_API_KEY,
     AUTH_METHOD_BASIC,
     AUTH_METHOD_JWT,
@@ -16,7 +16,7 @@ from custom_components.pfsense.const import (
     CONF_DEVICES,
     DOMAIN,
 )
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     BACKEND_NETGATE,
     BACKEND_PFREST,
     CONF_BACKEND,
@@ -41,7 +41,7 @@ def _client_mock(**overrides):
 
 def _patch_client(client):
     return patch(
-        "custom_components.pfsense.config_flow.client_from_config",
+        "custom_components.pfsense_rest.config_flow.client_from_config",
         return_value=client,
     )
 
@@ -64,7 +64,7 @@ async def test_form_api_key_success(hass: HomeAssistant):
 
     with (
         _patch_client(_client_mock()),
-        patch("custom_components.pfsense.async_setup_entry", return_value=True),
+        patch("custom_components.pfsense_rest.async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             form["flow_id"],
@@ -93,7 +93,7 @@ async def test_form_basic_success(hass: HomeAssistant):
 
     with (
         _patch_client(_client_mock()),
-        patch("custom_components.pfsense.async_setup_entry", return_value=True),
+        patch("custom_components.pfsense_rest.async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             form["flow_id"],
@@ -123,7 +123,7 @@ async def test_form_jwt_success(hass: HomeAssistant):
 
     with (
         _patch_client(_client_mock()),
-        patch("custom_components.pfsense.async_setup_entry", return_value=True),
+        patch("custom_components.pfsense_rest.async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             form["flow_id"],
@@ -176,7 +176,7 @@ async def test_reauth_flow_basic_entry(hass: HomeAssistant):
 
     with (
         _patch_client(_client_mock()),
-        patch("custom_components.pfsense.async_setup_entry", return_value=True),
+        patch("custom_components.pfsense_rest.async_setup_entry", return_value=True),
     ):
         result2 = await hass.config_entries.flow.async_configure(
             result["flow_id"],
@@ -235,7 +235,7 @@ async def test_form_netgate_success(hass: HomeAssistant):
 
     with (
         _patch_client(_client_mock()) as factory,
-        patch("custom_components.pfsense.async_setup_entry", return_value=True),
+        patch("custom_components.pfsense_rest.async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_configure(
             form["flow_id"],

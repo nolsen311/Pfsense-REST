@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import PERCENTAGE, UnitOfTemperature, UnitOfTime
 
 DEFAULT_USERNAME = "admin"
-DOMAIN = "pfsense"
+DOMAIN = "pfsense_rest"
 
 # REST API v2 auth. pfRest v2 accepts three mutually-exclusive schemes; the
 # config entry records which one it uses in ``CONF_AUTH_METHOD``.

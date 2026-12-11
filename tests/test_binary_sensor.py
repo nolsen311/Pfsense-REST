@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.const import CONF_API_KEY, COORDINATOR, DOMAIN
+from custom_components.pfsense_rest.const import CONF_API_KEY, COORDINATOR, DOMAIN
 from homeassistant.const import CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 
@@ -94,9 +94,9 @@ def _entry(entry_id):
 async def _setup(hass, entry, client):
     entry.add_to_hass(hass)
     with (
-        patch("custom_components.pfsense.client_from_config", return_value=client),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.client_from_config", return_value=client),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -145,7 +145,7 @@ async def test_pending_notices_unavailable_without_shell(
     hass: HomeAssistant, mock_pfsense_client
 ):
     """When notices cannot be read, the sensor is unavailable, not 'off'."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfSenseUnsupportedError,
     )
 

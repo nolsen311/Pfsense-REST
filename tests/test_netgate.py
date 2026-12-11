@@ -9,7 +9,7 @@ import aiohttp
 from aioresponses import aioresponses
 import pytest
 
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     NetgateClient,
     PfSenseAPIError,
     PfSenseAuthError,
@@ -17,7 +17,7 @@ from custom_components.pfsense.pypfsense import (
     PfSenseNotFoundError,
     PfSensePrivilegeError,
 )
-from custom_components.pfsense.pypfsense.netgate import (
+from custom_components.pfsense_rest.pypfsense.netgate import (
     REFRESH_COOKIE,
     REFRESH_MARGIN,
     _token_expiry,

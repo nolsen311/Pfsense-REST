@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, PropertyMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.const import DOMAIN
-from custom_components.pfsense.sensor import PfSenseOpenVPNServerSensor
+from custom_components.pfsense_rest.const import DOMAIN
+from custom_components.pfsense_rest.sensor import PfSenseOpenVPNServerSensor
 from homeassistant.components.sensor import SensorEntityDescription
 
 
@@ -25,12 +25,12 @@ def mock_coordinator():
 
 
 @patch(
-    "custom_components.pfsense.PfSenseEntity.pfsense_device_unique_id",
+    "custom_components.pfsense_rest.PfSenseEntity.pfsense_device_unique_id",
     new_callable=PropertyMock,
     return_value="test",
 )
 @patch(
-    "custom_components.pfsense.PfSenseEntity.pfsense_device_name",
+    "custom_components.pfsense_rest.PfSenseEntity.pfsense_device_name",
     new_callable=PropertyMock,
     return_value="pfSense",
 )

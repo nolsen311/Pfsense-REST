@@ -224,7 +224,7 @@ ping:
       description: Which pfSense firewall to run it on. Only needed with more than one.
       selector:
         config_entry:
-          integration: pfsense
+          integration: pfsense_rest
     host: &host
       name: Host
       description: Host name or IP address.

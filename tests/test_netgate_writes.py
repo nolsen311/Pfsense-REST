@@ -9,7 +9,7 @@ import aiohttp
 from aioresponses import aioresponses
 import pytest
 
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     NetgateClient,
     PfSenseConnectionError,
     PfSenseNotFoundError,

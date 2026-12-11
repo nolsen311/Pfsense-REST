@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pfsense.const import (
+from custom_components.pfsense_rest.const import (
     AUTH_METHOD_API_KEY,
     CONF_API_KEY,
     CONF_AUTH_METHOD,
@@ -104,11 +104,11 @@ async def test_setup_and_unload_entry(hass: HomeAssistant):
 
     with (
         patch(
-            "custom_components.pfsense.client_from_config",
+            "custom_components.pfsense_rest.client_from_config",
             return_value=_full_client_mock(),
         ),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -171,11 +171,11 @@ async def test_migrate_v3_stamps_auth_method(hass: HomeAssistant):
 
     with (
         patch(
-            "custom_components.pfsense.client_from_config",
+            "custom_components.pfsense_rest.client_from_config",
             return_value=_full_client_mock(),
         ),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -207,11 +207,11 @@ async def test_migrate_v4_stamps_backend(hass: HomeAssistant):
 
     with (
         patch(
-            "custom_components.pfsense.client_from_config",
+            "custom_components.pfsense_rest.client_from_config",
             return_value=_full_client_mock(),
         ),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -241,9 +241,9 @@ def _netgate_entry(options: dict | None = None) -> MockConfigEntry:
 async def _setup(hass, entry, client):
     entry.add_to_hass(hass)
     with (
-        patch("custom_components.pfsense.client_from_config", return_value=client),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.client_from_config", return_value=client),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -353,9 +353,9 @@ async def test_update_entity_shows_base_versions(hass: HomeAssistant):
     )
     entry.add_to_hass(hass)
     with (
-        patch("custom_components.pfsense.client_from_config", return_value=client),
-        patch("custom_components.pfsense.async_load_cache", return_value=None),
-        patch("custom_components.pfsense.async_save_cache"),
+        patch("custom_components.pfsense_rest.client_from_config", return_value=client),
+        patch("custom_components.pfsense_rest.async_load_cache", return_value=None),
+        patch("custom_components.pfsense_rest.async_save_cache"),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -507,7 +507,7 @@ async def test_ntp_entities(hass: HomeAssistant):
 @pytest.mark.asyncio
 async def test_ntp_unavailable_when_unsupported(hass: HomeAssistant):
     """Without NTP status (pfrest), the sync sensor is unavailable, not off."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfSenseUnsupportedError,
     )
 
@@ -547,7 +547,7 @@ async def test_certificate_sensor_and_repair(hass: HomeAssistant):
     assert state.attributes["days_left"] in (4, 5)
     assert state.attributes["in_use"] == "webConfigurator"
     issue = ir.async_get(hass).async_get_issue(
-        "pfsense", f"certificate_expiring_{entry.entry_id}"
+        DOMAIN, f"certificate_expiring_{entry.entry_id}"
     )
     assert issue is not None
     assert "GUI (in" in issue.translation_placeholders["certificates"]
@@ -612,7 +612,9 @@ async def test_install_backs_up_first(hass: HomeAssistant):
 @pytest.mark.asyncio
 async def test_failed_snapshot_blocks_install(hass: HomeAssistant):
     """If the boot environment can't be created, nothing is installed."""
-    from custom_components.pfsense.pypfsense import PfSenseAPIError  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
+        PfSenseAPIError,
+    )
     from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
 
     client = _full_client_mock()
@@ -702,7 +704,7 @@ async def test_safe_upgrade_install_routes_through_manager(hass: HomeAssistant):
 @pytest.mark.asyncio
 async def test_diagnostics_redact_backup_password(hass: HomeAssistant):
     """The config backup password never appears in diagnostics."""
-    from custom_components.pfsense.diagnostics import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.diagnostics import (  # noqa: PLC0415
         async_get_config_entry_diagnostics,
     )
 

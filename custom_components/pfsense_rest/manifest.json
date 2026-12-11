@@ -1,5 +1,5 @@
 {
-  "domain": "pfsense",
+  "domain": "pfsense_rest",
   "name": "pfSense",
   "categories": [
     "computers_network.routers_network",
@@ -16,5 +16,5 @@
   "requirements": [
     "mac-vendor-lookup>=0.1.11"
   ],
-  "version": "0.13.2"
+  "version": "0.14.0"
 }

@@ -7,7 +7,7 @@ import aiohttp
 from aioresponses import aioresponses
 import pytest
 
-from custom_components.pfsense.pypfsense import (
+from custom_components.pfsense_rest.pypfsense import (
     Client,
     PfSenseAPIError,
     PfSenseAuthError,
@@ -303,7 +303,7 @@ async def test_build_telemetry_shape():
 
 async def test_pfrest_firmware_upgrade_is_unsupported() -> None:
     """The REST API package backend cannot upgrade the base system."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
@@ -315,7 +315,7 @@ async def test_pfrest_firmware_upgrade_is_unsupported() -> None:
 
 async def test_pfrest_packages_are_unsupported() -> None:
     """Pfrest cannot report or upgrade packages."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
@@ -329,7 +329,7 @@ async def test_pfrest_packages_are_unsupported() -> None:
 
 async def test_pfrest_certificates_are_unsupported() -> None:
     """Pfrest reports certificate expiry as unsupported."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
@@ -353,7 +353,7 @@ _PFCTL_SM = "states        hard limit   805000\nsrc-nodes     hard limit   80500
 
 def test_parse_pf_states() -> None:
     """The state table's count (not source tracking's) and the hard limit."""
-    from custom_components.pfsense.pypfsense.util import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense.util import (  # noqa: PLC0415
         parse_pf_states,
     )
 
@@ -380,7 +380,7 @@ async def test_state_table_on_both_backends() -> None:
 
 def test_parse_notices() -> None:
     """Notices JSON is parsed; anything else is a ValueError."""
-    from custom_components.pfsense.pypfsense.util import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense.util import (  # noqa: PLC0415
         NOTICES_COMMAND,
         parse_notices,
     )
@@ -402,7 +402,7 @@ async def test_notices_errors_become_unsupported() -> None:
     """No shell privilege or no PHP reports unsupported, not a repair."""
     from unittest.mock import AsyncMock  # noqa: PLC0415
 
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         NetgateClient,
         PfRestClient,
         PfSensePrivilegeError,
@@ -451,7 +451,7 @@ async def test_notices_errors_become_unsupported() -> None:
 
 async def test_pfrest_dyndns_is_unsupported() -> None:
     """Pfrest reports dynamic DNS as unsupported."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
@@ -464,7 +464,7 @@ async def test_pfrest_dyndns_is_unsupported() -> None:
 
 async def test_pfrest_ntp_is_unsupported() -> None:
     """Pfrest reports NTP status as unsupported."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
@@ -479,7 +479,7 @@ async def test_netgate_state_table_bad_pfinfo() -> None:
     """Unparseable pfinfo raises PfSenseAPIError (not a TypeError)."""
     from unittest.mock import AsyncMock  # noqa: PLC0415
 
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         NetgateClient,
         PfSenseAPIError,
     )
@@ -497,7 +497,7 @@ async def test_netgate_state_table_bad_pfinfo() -> None:
 
 async def test_pfrest_resolver_and_schedules_unsupported() -> None:
     """Pfrest reports both as unsupported."""
-    from custom_components.pfsense.pypfsense import (  # noqa: PLC0415
+    from custom_components.pfsense_rest.pypfsense import (  # noqa: PLC0415
         PfRestClient,
         PfSenseUnsupportedError,
     )
