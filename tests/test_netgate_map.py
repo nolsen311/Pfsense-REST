@@ -493,6 +493,9 @@ async def test_telemetry_survives_missing_optional_parts(client) -> None:
             payload={"dataseries": ["user"], "data": ["5,"]},
             repeat=True,
         )
+        # No core temperatures in the datasets, so the shell fallback runs; it
+        # is denied here and must not fail the poll.
+        m.post(f"{API}/diag/cmd/shell", status=403, payload={"errmsg": "forbidden"})
         t = await client.get_telemetry()
     assert t["interfaces"]["wan"]["inbytes"] == 1000
     assert t["gateways"]["WAN_DHCP"]["status"] == "online"
@@ -953,3 +956,164 @@ def test_pf_table():
         "action": None,
     }
     assert nm.pf_table({}) is None
+
+
+# ------------------------------------------------ shell CPU/temperature fallback
+
+CP1 = "384781982 1154145 113670849 780156 674232843"
+CP2 = "384782110 1154145 113670849 780156 674233223"  # +128 user, +380 idle
+TEMPS = (
+    "dev.cpu.3.temperature: 48.0C\n"
+    "dev.cpu.2.temperature: 48.0C\n"
+    "dev.cpu.1.temperature: 49.0C\n"
+    "dev.cpu.0.temperature: 51.5C\n"
+)
+
+
+def test_parse_cp_time_takes_only_five_counter_lines() -> None:
+    """Only lines of exactly five integers count; anything else is skipped."""
+    text = f"{CP1}\nhw.ncpu: 4\n{CP2}\n"
+    assert nm.parse_cp_time(text) == [
+        [384781982, 1154145, 113670849, 780156, 674232843],
+        [384782110, 1154145, 113670849, 780156, 674233223],
+    ]
+    assert nm.parse_cp_time("") == []
+    assert nm.parse_cp_time(None) == []  # type: ignore[arg-type]
+
+
+def test_cpu_from_ticks() -> None:
+    """Percent per state between two samples; None when they are unusable."""
+    before, after = nm.parse_cp_time(f"{CP1}\n{CP2}")
+    assert nm.cpu_from_ticks(before, after) == {
+        "user": 25.2,
+        "nice": 0.0,
+        "system": 0.0,
+        "interrupt": 0.0,
+    }
+    assert nm.cpu_from_ticks(before, before) is None  # counters did not move
+    assert nm.cpu_from_ticks(after, before) is None  # went backwards (reboot)
+
+
+def test_parse_cpu_temps() -> None:
+    """Per-core lines only; the board sensor is ignored."""
+    assert nm.parse_cpu_temps(TEMPS) == {
+        "cpu_3": 48.0,
+        "cpu_2": 48.0,
+        "cpu_1": 49.0,
+        "cpu_0": 51.5,
+    }
+    assert nm.parse_cpu_temps("hw.acpi.thermal.tz0.temperature: 26.9C") == {}
+    assert nm.parse_cpu_temps("") == {}
+
+
+def _shell_reply(text: str) -> dict:
+    return {"response": base64.b64encode(text.encode()).decode()}
+
+
+def _mock_telemetry(m, shell_payload=None, shell_status=200) -> None:
+    """Telemetry reads with empty monitoring datasets, as on the live box."""
+    m.post(f"{API}/login", payload={"token": _jwt()})
+    m.get(f"{API}/system/status", payload={"status": STATUS}, repeat=True)
+    m.get(f"{API}/system/interfaces/status", payload=INTERFACES, repeat=True)
+    m.get(f"{API}/system/gateways/status", payload=GATEWAYS, repeat=True)
+    m.get(f"{API}/system/gateways", status=403, payload={"errmsg": "x"}, repeat=True)
+    m.get(f"{API}/vpn/openvpn/status", status=500, payload={"errmsg": "x"}, repeat=True)
+    m.get(f"{API}/controller/stats", status=403, payload={"errmsg": "x"}, repeat=True)
+    m.post(
+        f"{API}/system/monitoring",
+        payload={"dataseries": ["user", "cpu_0"], "data": [",,", ",,"]},
+        repeat=True,
+    )
+    if shell_payload is not None:
+        m.post(
+            f"{API}/diag/cmd/shell",
+            status=shell_status,
+            payload=shell_payload,
+            repeat=True,
+        )
+
+
+async def test_telemetry_falls_back_to_shell_for_cpu_and_temperature(client) -> None:
+    """Empty monitoring datasets: CPU from two cp_time samples, temp from sysctl."""
+    with aioresponses() as m:
+        _mock_telemetry(m, _shell_reply(f"{CP1}\n{CP2}\n{TEMPS}"))
+        t = await client.get_telemetry()
+        assert t["cpu"]["used_percent"] == 25.2
+        assert t["system"]["temp"] == 51.5  # hottest core
+        # The first call took two samples, so it sleeps a second in the shell.
+        body = next(
+            call.kwargs["json"]
+            for key, calls in m.requests.items()
+            if key[0] == "POST" and key[1].path.endswith("/diag/cmd/shell")
+            for call in calls
+        )
+        command = base64.b64decode(body["cmd"]).decode()
+        assert command.count("kern.cp_time") == 2
+        assert "sleep 1" in command
+
+
+async def test_shell_fallback_reuses_previous_sample(client) -> None:
+    """Later polls take one sample and diff it against the stored one."""
+    with aioresponses() as m:
+        _mock_telemetry(m, _shell_reply(f"{CP1}\n{CP2}\n{TEMPS}"))
+        await client.get_telemetry()
+    later = "384782238 1154145 113670849 780156 674233603"  # +128 user, +380 idle
+    with aioresponses() as m:
+        _mock_telemetry(m, _shell_reply(f"{later}\n{TEMPS}"))
+        t = await client.get_telemetry()
+        sent = [
+            call.kwargs["json"]
+            for key, calls in m.requests.items()
+            if key[0] == "POST" and key[1].path.endswith("/diag/cmd/shell")
+            for call in calls
+        ]
+    assert t["cpu"]["used_percent"] == 25.2
+    command = base64.b64decode(sent[0]["cmd"]).decode()
+    assert command.count("kern.cp_time") == 1
+    assert "sleep" not in command
+
+
+async def test_shell_fallback_counter_reset_gives_no_cpu(client) -> None:
+    """After a reboot the counters restart; that poll has no CPU value."""
+    with aioresponses() as m:
+        _mock_telemetry(m, _shell_reply(f"{CP1}\n{CP2}\n{TEMPS}"))
+        await client.get_telemetry()
+    with aioresponses() as m:
+        _mock_telemetry(m, _shell_reply(f"100 0 50 5 900\n{TEMPS}"))
+        t = await client.get_telemetry()
+    assert t["cpu"]["used_percent"] is None
+    assert t["system"]["temp"] == 51.5
+
+
+async def test_shell_fallback_unavailable_leaves_values_empty(client) -> None:
+    """No shell privilege: the sensors stay unavailable, the poll still works."""
+    with aioresponses() as m:
+        _mock_telemetry(m, {"errmsg": "forbidden"}, shell_status=403)
+        t = await client.get_telemetry()
+    assert t["cpu"]["used_percent"] is None
+    assert t["system"]["temp"] is None
+    assert t["interfaces"]["wan"]["inbytes"] == 1000
+
+
+async def test_shell_fallback_not_used_when_monitoring_has_data(client) -> None:
+    """The monitoring datasets win; no shell call when they have CPU and temps."""
+    with aioresponses() as m:
+        m.post(f"{API}/login", payload={"token": _jwt()})
+        m.get(f"{API}/system/status", payload={"status": STATUS}, repeat=True)
+        m.get(f"{API}/system/interfaces/status", payload=INTERFACES, repeat=True)
+        m.get(f"{API}/system/gateways/status", payload=GATEWAYS, repeat=True)
+        m.get(f"{API}/system/gateways", status=403, payload={"errmsg": "x"})
+        m.get(f"{API}/vpn/openvpn/status", status=500, payload={"errmsg": "x"})
+        m.get(f"{API}/controller/stats", status=403, payload={"errmsg": "x"})
+        m.post(
+            f"{API}/system/monitoring",
+            payload={"dataseries": ["user", "cpu_0"], "data": ["7.5,", "44,"]},
+            repeat=True,
+        )
+        t = await client.get_telemetry()
+        shell_calls = [
+            key for key in m.requests if key[1].path.endswith("/diag/cmd/shell")
+        ]
+    assert not shell_calls
+    assert t["cpu"]["used_percent"] == 7.5
+    assert t["system"]["temp"] == 44.0

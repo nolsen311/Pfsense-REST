@@ -104,6 +104,51 @@ def monitoring_latest(body: Any) -> dict[str, float]:
     return latest
 
 
+def parse_cp_time(text: str) -> list[list[int]]:
+    """Every ``sysctl -n kern.cp_time`` line in ``text``: ``[user, nice, sys, intr, idle]``.
+
+    The counters are cumulative ticks summed over all cores, so only the
+    difference between two samples means anything. Other lines are ignored.
+    """
+    samples: list[list[int]] = []
+    for line in str(text or "").splitlines():
+        parts = line.split()
+        if len(parts) == 5 and all(p.isdigit() for p in parts):
+            samples.append([int(p) for p in parts])
+    return samples
+
+
+def cpu_from_ticks(before: list[int], after: list[int]) -> dict[str, float] | None:
+    """Percent of CPU time per state between two ``kern.cp_time`` samples.
+
+    Same keys as the ``processor`` monitoring dataset (``idle`` left out), so
+    :func:`build_telemetry` sums them the same way. ``None`` when the counters
+    went backwards (a reboot) or did not move.
+    """
+    delta = [a - b for a, b in zip(after, before, strict=True)]
+    total = sum(delta)
+    if total <= 0 or any(d < 0 for d in delta):
+        return None
+    return {
+        name: round(100 * d / total, 2)
+        for name, d in zip(("user", "nice", "system", "interrupt"), delta, strict=False)
+    }
+
+
+def parse_cpu_temps(text: str) -> dict[str, float]:
+    """``dev.cpu.N.temperature: 49.0C`` lines -> ``{"cpu_N": 49.0}``.
+
+    The keys match the ``sensors`` monitoring dataset, which
+    :func:`build_telemetry` reads the hottest core from.
+    """
+    temps: dict[str, float] = {}
+    for match in re.finditer(
+        r"dev\.cpu\.(\d+)\.temperature:\s*(-?\d+(?:\.\d+)?)", str(text or "")
+    ):
+        temps[f"cpu_{match.group(1)}"] = float(match.group(2))
+    return temps
+
+
 def build_telemetry(
     status: dict,
     interfaces: Any,
