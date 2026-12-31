@@ -200,6 +200,21 @@ Verified against the live 26.07 box:
       instantaneous sample.
     - Temperature = hottest `cpu_N` from `sensors`, not `thermal_tz0` (a
       cooler board sensor).
+    - **Shell fallback (empty monitoring datasets):** on one 26.07 box every
+      `system` dataset (`processor`, `sensors`, `mbuf`, `states`) returned no
+      samples for weeks, and restarting `pfnet-controller` didn't bring them
+      back, so CPU and temperature went unavailable. When `processor` has no
+      CPU series or `sensors` has no `cpu_N`, `get_telemetry` runs
+      `_shell_cpu_temp`: `sysctl -n kern.cp_time` (cumulative ticks summed
+      over all cores: user nice sys intr idle) and `sysctl dev.cpu | grep
+      temperature` (`dev.cpu.N.temperature: 49.0C`). CPU is the tick delta
+      against the previous poll's sample (kept in `_cp_time`), so it averages
+      over the poll interval; the first call takes two samples with `sleep 1`.
+      A counter that went backwards (reboot) gives no value for that poll.
+      Parsers: `netgate_map.parse_cp_time` / `cpu_from_ticks` /
+      `parse_cpu_temps`. It's read-only and needs the shell privilege; without
+      it the values stay empty. When the datasets have data again they win and
+      the shell isn't called. Verified live on 2026-12-29 against `top`.
     - mbuf = total/max from `mbuf`.
     - Memory = 1 − fram/ram from `/system/status`, about 3 points higher than
       pfrest.

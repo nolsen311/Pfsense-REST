@@ -189,6 +189,8 @@ class NetgateClient:
         self._nat_rules: dict[str, tuple[float, list[dict]]] = {}
         # (fetched at, tables) for get_pf_tables; TABLES_TTL.
         self._pf_tables: tuple[float, list[dict]] | None = None
+        # Last ``kern.cp_time`` sample, for the shell CPU fallback.
+        self._cp_time: list[int] | None = None
         self._shared: dict[str, tuple[float, asyncio.Future]] = {}
         self._update_info: tuple[float, dict | None] | None = None
         self._upgrade_from: str | None = None
@@ -474,6 +476,41 @@ class NetgateClient:
             _LOGGER.debug("Netgate API telemetry part unavailable: %s", err)
             return None
 
+    async def _shell_cpu_temp(
+        self, need_cpu: bool, need_temp: bool
+    ) -> tuple[dict[str, float], dict[str, float]]:
+        """CPU and temperature from ``sysctl``, in the monitoring datasets' shape.
+
+        The ``processor`` and ``sensors`` monitoring datasets can be empty: on
+        the live box they recorded nothing after 2026-12-12 and a controller
+        restart did not bring them back. ``kern.cp_time`` has cumulative CPU
+        ticks, so usage is the difference from the previous poll's sample (the
+        first call takes two samples a second apart). ``dev.cpu.N.temperature``
+        has the per-core temperatures. Read-only; needs the shell privilege.
+        Returns two empty dicts when the shell is unavailable.
+        """
+        first = need_cpu and self._cp_time is None
+        parts = ["sysctl -n kern.cp_time"] if need_cpu else []
+        if first:
+            parts += ["sleep 1", "sysctl -n kern.cp_time"]
+        if need_temp:
+            parts.append("sysctl dev.cpu | grep temperature")
+        try:
+            out = await self.exec_command("; ".join(parts))
+        except (PfSenseAPIError, PfSenseNotFoundError, PfSensePrivilegeError) as err:
+            _LOGGER.debug("Shell CPU/temperature fallback unavailable: %s", err)
+            return {}, {}
+        processor: dict[str, float] = {}
+        if need_cpu:
+            samples = netgate_map.parse_cp_time(out)
+            if self._cp_time is not None:
+                samples.insert(0, self._cp_time)
+            if samples:
+                self._cp_time = samples[-1]
+            if len(samples) >= 2:
+                processor = netgate_map.cpu_from_ticks(samples[-2], samples[-1]) or {}
+        return processor, netgate_map.parse_cpu_temps(out) if need_temp else {}
+
     async def get_telemetry(self) -> dict:
         """The legacy ``telemetry`` dict (see :func:`netgate_map.build_telemetry`).
 
@@ -502,14 +539,23 @@ class NetgateClient:
             self._optional(self._monitoring("mbuf")),
             self._optional(self._get("/controller/stats")),
         )
+        processor, sensors = processor or {}, sensors or {}
+        need_cpu = not any(
+            k in processor for k in ("user", "nice", "system", "interrupt")
+        )
+        need_temp = not any(k.startswith("cpu_") for k in sensors)
+        if need_cpu or need_temp:
+            shell_cpu, shell_temps = await self._shell_cpu_temp(need_cpu, need_temp)
+            processor = {**processor, **shell_cpu}
+            sensors = {**sensors, **shell_temps}
         return netgate_map.build_telemetry(
             status,
             interfaces,
             gateways,
             detail or {},
             openvpn,
-            processor or {},
-            sensors or {},
+            processor,
+            sensors,
             mbuf or {},
             netgate_map.load_average(stats),
         )
